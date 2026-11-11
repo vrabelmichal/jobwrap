@@ -55,8 +55,9 @@ Detached mode requires `systemd-run` and a working systemd user manager. The
 local owner CLI sends its context to the daemon, which starts a separate user
 service outside the agent's process tree and cgroup. It does not require
 `[launch] enabled = true` or open the HTTP launch API. The worker preserves
-native argv, cwd, and environment bytes; environment values travel only over
-the private socket and are not placed in unit arguments or job metadata.
+native argv, cwd, and environment bytes. The full environment travels over the
+private socket and is not persisted in unit arguments or job metadata. Selected
+launch context, such as a Python environment path, is recorded separately.
 
 The CLI returns zero after registration. It does not wait for completion or
 guarantee that a server is ready. Check `show`/`status`, output, and workload
@@ -68,8 +69,13 @@ output by acknowledged sequence, restoring input and signal control. A private,
 bounded recovery journal also preserves completed results after worker exit.
 Upgrade both binaries together; existing old workers keep their old behavior.
 Use `jobwrap show JOB_ID` to inspect status and the named systemd service.
-A disconnected record alone does not establish workload failure. See
-[terminal behavior](../../../docs/terminal-behavior.md) for recording limits and recovery.
+A disconnected record alone does not establish workload failure. Recovery
+output is bounded to 512 MiB of framed data per job and 4 GiB across journals,
+including base64 overhead, plus a small lifecycle reserve. These journals consume
+space in addition to normal terminal logs; normal job deletion/pruning removes
+them. After output limits, processing can continue and final results remain
+recordable. No recovery can adopt a child whose PTY-owning wrapper has vanished;
+use the application's own logs for an already orphaned workload.
 
 User-manager shutdown, logout policies, reboot, or explicit stops can still
 terminate services. No login-lingering, boot persistence, or automatic restart
@@ -93,9 +99,9 @@ jobwrap signal JOB_ID cont          # SIGCONT, resume
 jobwrap signal JOB_ID kill          # SIGKILL, forced termination
 ```
 
-`list`, `show`, and `status` produce human-readable output, not JSON. Detailed
-status includes the final exit code or termination signal. Prefer HTTP for
-machine-readable monitoring. `logs` fetches one bounded slice (up to 1 MiB);
+`list`, `show`, and `status` default to human-readable output. On 0.4 development
+builds, add `--json` for machine-readable results; older installed versions may
+require HTTP instead. Detailed status includes the final exit code or signal. `logs` fetches one bounded slice (up to 1 MiB);
 `--offset` is a byte offset. It is not a follow command. Output contains terminal
 bytes and may include ANSI escapes, carriage returns, and non-UTF-8 data.
 `attach` and `logs -f` are not implemented; open the web interface for live output
@@ -183,3 +189,30 @@ Closed stdout pipes are handled without a Rust panic.
 unit for review. It installs and starts nothing. Use stable paths and review
 its restart policy and environment allowlist before enabling it. This is for
 named servers; ordinary detached computations do not restart after reboot.
+
+## Python environments and historical identity
+
+Run jobwrap from the intended activated environment or select the interpreter
+explicitly, for example:
+
+```sh
+jobwrap run -d --name calculation --profile private -- \
+  /path/to/project/.venv/bin/python analysis.py
+```
+
+Detached launches preserve the caller's environment. Explicit venv/conda
+interpreter paths take precedence over activation markers. The detector also
+recognizes inherited `VIRTUAL_ENV`/`CONDA_PREFIX`, uv-created venv configuration,
+and an existing `uv run` project environment. It never executes an environment
+manager for detection. Activate or select the environment before invoking
+jobwrap when reliable identification matters; wrapping a shell that switches
+environments later cannot establish the descendants' environment at launch.
+
+`show --json` exposes `job.execution`: `python_environment` contains kind, name,
+path, optional interpreter, and evidence. It also records worker and registration-
+daemon builds, host and launch mode. These historical builds differ from the
+currently serving daemon's `/server` identity. `job.monitoring` contains last
+contact/output observations and disconnect details; a quiet job is not thereby
+stuck. Older jobs can lack these values. Environment paths are permission-filtered
+on HTTP and may be absent for status-only callers. The web dashboard and API can
+filter visible environments by type, name or path.
