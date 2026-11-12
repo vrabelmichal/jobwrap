@@ -72,7 +72,10 @@ These references ship with the skill and do not require the source repository.
   does not preserve a temporary report directory or agent worktree from cleanup.
 - New protocol-v2 workers reconnect after daemon restart and replay bounded
   recorded output. Both CLI and daemon must be upgraded; older workers retain
-  their old behavior. A private recovery journal also preserves final results
+  their old behavior. Before restarting a v1 daemon for an upgrade, inventory
+  active jobs: old workers lose monitoring after restart even if their detached
+  workloads survive. Let important jobs finish when continuous recording matters.
+  A private recovery journal also preserves final results
   for daemon recovery after worker exit. Journals have separate disk limits in
   addition to normal terminal logs; see the CLI reference. `--no-record` does
   not replay output. A vanished PTY-owning wrapper cannot be adopted.

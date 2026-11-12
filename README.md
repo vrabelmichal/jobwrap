@@ -15,6 +15,13 @@ The wrapper prints registration information, then the process runs as usual —
 colors, progress bars, interactive prompts, resize, Ctrl+C and Ctrl+Z all work.
 The exit code is the child's.
 
+## Upgrading to 0.4
+
+This branch is `0.4.0-dev` and uses Unix-socket protocol v2. Upgrade both binaries
+together; restarting the daemon loses monitoring for already-running old workers.
+Read [breaking changes and the upgrade procedure](docs/upgrading-to-0.4.md)
+before upgrading a machine with active jobs.
+
 ## Quick start
 
 ```sh

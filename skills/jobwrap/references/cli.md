@@ -67,7 +67,11 @@ before retrying. `--no-record` works; `--no-web` conflicts with `--detach`.
 New protocol-v2 workers reconnect after daemon restart and replay recorded
 output by acknowledged sequence, restoring input and signal control. A private,
 bounded recovery journal also preserves completed results after worker exit.
-Upgrade both binaries together; existing old workers keep their old behavior.
+Upgrade both binaries together. Restarting the daemon for a v1-to-v2 upgrade
+loses monitoring for already-running v1 workers; surviving detached workloads
+cannot gain recovery without a new worker. Inventory jobs before upgrading and
+let important jobs finish when continuous recording matters. Do not relaunch an
+old workload solely to repair its display.
 Use `jobwrap show JOB_ID` to inspect status and the named systemd service.
 A disconnected record alone does not establish workload failure. Recovery
 output is bounded to 512 MiB of framed data per job and 4 GiB across journals,

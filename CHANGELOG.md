@@ -7,6 +7,24 @@ All notable changes to jobwrap are documented in this file.
 The development workspace is versioned `0.4.0-dev`; this is not a published release.
 Both binaries must be upgraded together for the new wire protocol.
 
+### Breaking changes and upgrade notes
+
+- The private Unix-socket protocol changes from v1 to v2. Upgrade CLI and daemon
+  together and restart the daemon; custom socket clients must implement v2.
+  Already-running v1 workers cannot reconnect after that restart, even if their
+  detached workloads survive. Schedule the upgrade around continuous-recording
+  requirements. New binaries cannot adopt an already vanished wrapper.
+- Automatic daemon startup now prefers an independent systemd user service,
+  whose environment comes from the user manager and forwarded control paths.
+  Custom setups relying on arbitrary launch-shell variables must account for it.
+- Human status output gains fields, strict API/WebSocket clients must accept
+  additive metadata and `resync`, and embedded Rust consumers must update changed
+  message payload types and struct fields. Recovery journals also require disk
+  space beyond the existing terminal-log budget.
+- See [Upgrading to 0.4](docs/upgrading-to-0.4.md) for compatibility boundaries,
+  rollback limitations and the upgrade procedure. Existing explicit launch
+  syntax and configuration keys remain supported; no database reset is required.
+
 ### Added
 
 - Identity-checked worker reconnection and bounded private recovery journals.
