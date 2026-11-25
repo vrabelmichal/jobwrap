@@ -33,11 +33,15 @@ These references ship with the skill and do not require the source repository.
    required. An unavailable manager causes an error. Foreground `run` still
    requires keeping the execution session alive for the whole workload.
 4. Save the job ID, URL, and `jobwrap-job-JOB_ID.service` name from the banner.
+   In 0.4 development builds, prefer `--json run -d` for a structured receipt.
    Confirm workload readiness separately; registration is not readiness or
    completion. A startup timeout may have an uncertain outcome: inspect the
    reported ID/service before retrying. Foreground registration failure can
    leave the child running. Do not duplicate a workload after monitoring failure.
-5. Monitor state and incremental output using bounded requests. For lengthy work,
+5. In builds supporting it, use `--json show`/`doctor` for diagnosis and
+   `wait JOB_ID --timeout SECONDS` for confirmed completion. A wait timeout
+   does not stop the workload. Monitor incremental output using bounded requests.
+   For lengthy work,
    space polls appropriately (for example, 15–60 seconds, adapted to the task)
    or use live WebSocket events. Lack of output alone does not mean a job is stuck.
 6. Report completion using the child's exit status and any task-specific evidence
@@ -60,17 +64,25 @@ These references ship with the skill and do not require the source repository.
 - Output recording is bounded: by default 512 MiB per job and 4 GiB aggregate.
   Recording can stop while processing continues. Logs are not guaranteed to be
   a complete artifact store; preserve workload results separately.
+- Launch from the intended Python environment, or use its absolute interpreter
+  path. venv/conda/uv metadata describes launch context; a later shell can change
+  environments. Environment paths follow working-directory visibility permissions.
 - `--detach` preserves the caller environment and cwd, supports `--no-record`,
   and conflicts with `--no-web`. Keep the workload's files available; detaching
   does not preserve a temporary report directory or agent worktree from cleanup.
-- Detached services survive daemon shutdown, but wrapper reconnection is not
-  implemented. A restarted daemon marks their records `disconnected`; recording
-  and control through it cease. `jobwrap show JOB_ID` then reports the
-  service state from systemd (`service: active (running)` means still alive);
-  a record whose service has ended becomes `lost`. Inspect the named service with `systemctl --user
-  status` or `journalctl --user -u`; stop it with `systemctl --user stop` only
-  when the task authorizes termination. User-manager shutdown, logout policies,
-  reboot, and explicit stops can end jobs; detaching is not boot persistence.
+- New protocol-v2 workers reconnect after daemon restart and replay bounded
+  recorded output. Both CLI and daemon must be upgraded; older workers retain
+  their old behavior. Before restarting a v1 daemon for an upgrade, inventory
+  active jobs: old workers lose monitoring after restart even if their detached
+  workloads survive. Let important jobs finish when continuous recording matters.
+  A private recovery journal also preserves final results
+  for daemon recovery after worker exit. Journals have separate disk limits in
+  addition to normal terminal logs; see the CLI reference. `--no-record` does
+  not replay output. A vanished PTY-owning wrapper cannot be adopted.
+  Status is uncertain while disconnected: do not restart a workload merely to
+  restore its display. Inspect its service and wait for reconnection.
+  User-manager shutdown, logout policies, reboot and explicit service stops can
+  end jobs; detaching is not boot persistence.
 - `attach` and `logs -f` are not implemented. HTTP API
   launch is experimental, disabled by default, and only supports an explicitly
   enabled new-terminal path. Do not enable launch or weaken access settings just
